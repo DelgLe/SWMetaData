@@ -19,7 +19,7 @@ public class DatabaseGateway : IDisposable
 
     /// <summary>
     /// Initialize the database connection (assumes database and tables already exist)
-    /// Use DatabaseSetupProcessor.CreateDatabaseWithSchema() for new database creation
+    /// Use DatabaseSetupService.CreateDatabaseWithSchema() for new database creation
     /// </summary>
     private void InitializeDatabaseConnection()
     {

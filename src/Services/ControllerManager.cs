@@ -3,15 +3,17 @@
 /// Centralized container for application processors and their shared state.
 /// Handles refreshing instances when configuration or database path changes.
 /// </summary>
-public class ProcessManager
+public class ControllerManager
 {
     private AppConfig? _config;
     private string? _databasePath;
+    private ConfigService? _configService;
+    private DatabaseSetupService? _databaseSetupService;
 
     private TargetFileProcessor? _targetFileProcessor;
     private SWDisplayProcessor? _interactiveFileProcessor;
     private ConfigurationSetupProcessor? _configurationProcessor;
-    private DatabaseSetupProcessor? _databaseSetupProcessor;
+    private DatabaseSetupController? _databaseSetupProcessor;
 
     /// <summary>
     /// Current configuration assigned to the context.
@@ -51,15 +53,17 @@ public class ProcessManager
     /// <summary>
     /// Exposes the database setup processor (always available after initialization).
     /// </summary>
-    public DatabaseSetupProcessor DatabaseSetupProcessor =>
+    public DatabaseSetupController DatabaseSetupProcessor =>
         _databaseSetupProcessor ?? throw new InvalidOperationException("DatabaseSetupProcessor is not initialized.");
 
     /// <summary>
     /// Initialize the context with the supplied configuration and refresh all processors.
     /// </summary>
-    public void Initialize(AppConfig config)
+    public void Initialize(AppConfig appConfig, ConfigService configService)
     {
-        _config = config ?? throw new ArgumentNullException(nameof(config));
+        _config = appConfig ?? throw new ArgumentNullException(nameof(appConfig));
+    _configService = configService ?? throw new ArgumentNullException(nameof(configService));
+    _databaseSetupService = new DatabaseSetupService(_configService);
         _databasePath = _config.DatabasePath;
         RefreshInteractiveProcessor();
         RefreshConfigurationProcessor();
@@ -73,7 +77,12 @@ public class ProcessManager
     /// <param name="newConfig">The newly loaded configuration instance.</param>
     public void HandleConfigurationReload(AppConfig newConfig)
     {
-        Initialize(newConfig);
+        if (_configService == null)
+        {
+            throw new InvalidOperationException("ConfigManager must be initialized before reloading configuration.");
+        }
+
+        Initialize(newConfig, _configService);
     }
 
     /// <summary>
@@ -129,11 +138,21 @@ public class ProcessManager
 
     private void RefreshConfigurationProcessor()
     {
-        _configurationProcessor = new ConfigurationSetupProcessor(Config, HandleDatabasePathChanged);
+        if (_configService == null)
+        {
+            throw new InvalidOperationException("ConfigManager must be initialized before creating configuration processor.");
+        }
+
+        _configurationProcessor = new ConfigurationSetupProcessor(Config, _configService, HandleDatabasePathChanged);
     }
 
     private void RefreshDatabaseSetupProcessor()
     {
-        _databaseSetupProcessor = new DatabaseSetupProcessor(Config, path => HandleDatabasePathChanged(path));
+        if (_databaseSetupService == null)
+        {
+            throw new InvalidOperationException("DatabaseSetupService must be initialized before creating database setup processor.");
+        }
+
+        _databaseSetupProcessor = new DatabaseSetupController(Config, _databaseSetupService, path => HandleDatabasePathChanged(path));
     }
 }

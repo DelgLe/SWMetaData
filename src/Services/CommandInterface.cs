@@ -1,31 +1,28 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using SolidWorks.Interop.sldworks;
-using SolidWorks.Interop.swconst;
 
 public static class CommandInterface
 {
-    private static readonly ProcessManager _processors = new();
+    private static readonly ControllerManager _processors = new();
+    private static ConfigService? _configService ;
     private static SWDisplayProcessor InteractiveFiles => _processors.InteractiveFileProcessor;
-    private static DatabaseSetupProcessor DatabaseSetup => _processors.DatabaseSetupProcessor;
+    private static DatabaseSetupController DatabaseSetup => _processors.DatabaseSetupProcessor;
     private static ConfigurationSetupProcessor ConfigurationSetup => _processors.ConfigurationProcessor;
     private static TargetFileProcessor TargetFiles => _processors.TargetFileProcessor;
 
     /// <summary>
     /// Entry point for the interactive command loop.
     /// </summary>
-    public static void RunInteractiveLoop(SldWorks swApp)
+    public static void RunInteractiveLoop(SldWorks swApp, ConfigService configService)
     {
-        var config = ConfigManager.GetCurrentConfig();
-        _processors.Initialize(config);
+        _configService = configService ?? throw new ArgumentNullException(nameof(configService));
+        var appConfig = _configService.GetCurrentConfig();
+        _processors.Initialize(appConfig, _configService);
 
         Logger.LogRuntime("Application started", "RunInteractiveLoop");
         Logger.LogRuntime("Database path loaded from config", _processors.DatabasePath);
 
         // Initialize Python scripts
-        PythonScriptRunner.InitializeDefaultScripts();
+        PythonScriptRunner.InitializeDefaultScripts(appConfig);
 
         var mainMenu = new MenuFactory("SolidWorks Metadata Reader")
             .AddOption("1", "Process single file (display only)", () => InteractiveFiles.ProcessSingleFile(swApp))

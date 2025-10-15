@@ -173,10 +173,8 @@ public static class PythonScriptRunner
     /// <summary>
     /// Initializes default scripts from configuration
     /// </summary>
-    public static void InitializeDefaultScripts()
+    public static void InitializeDefaultScripts(AppConfig? config)
     {
-        var config = ConfigManager.GetCurrentConfig();
-
         // Auto-register from configured directory
 
         // Register scripts from config
@@ -242,9 +240,6 @@ public static class PythonScriptRunner
     /// </summary>
     public static void ShowPythonScriptsMenu()
     {
-        // Auto-register scripts from configured directory
-        var config = ConfigManager.GetCurrentConfig();
-
         // Get registered scripts
         var registeredScripts = GetRegisteredScripts();
 

@@ -1,9 +1,9 @@
 using System;
-using System.IO;
 
-public class ConfigurationSetupProcessor(AppConfig config, Action<string?> onDatabasePathChanged)
+public class ConfigurationSetupProcessor(AppConfig appConfig, ConfigService configService, Action<string?> onDatabasePathChanged)
 {
-    private AppConfig _config = config ?? throw new ArgumentNullException(nameof(config));
+    private AppConfig _config = appConfig ?? throw new ArgumentNullException(nameof(appConfig));
+    private readonly ConfigService _configService = configService ?? throw new ArgumentNullException(nameof(configService));
     private Action<string?> _onDatabasePathChanged = onDatabasePathChanged ?? throw new ArgumentNullException(nameof(onDatabasePathChanged));
 
     public void ViewCurrentConfiguration()
@@ -22,7 +22,7 @@ public class ConfigurationSetupProcessor(AppConfig config, Action<string?> onDat
     public void SetDatabasePath()
     {
         Console.Write("Enter database file path: ");
-        string dbPath = Console.ReadLine()?.Trim() ?? "";
+        string dbPath = Console.ReadLine()?.Trim() ?? string.Empty;
 
         if (string.IsNullOrEmpty(dbPath))
         {
@@ -30,28 +30,28 @@ public class ConfigurationSetupProcessor(AppConfig config, Action<string?> onDat
             return;
         }
 
-        // Expand relative paths to full paths
-        dbPath = Path.GetFullPath(dbPath);
-
-        if (!dbPath.EndsWith(".db", StringComparison.OrdinalIgnoreCase))
+        string normalizedPath;
+        try
         {
-            Console.WriteLine("Adding .db extension...");
-            dbPath += ".db";
+            normalizedPath = _configService.UpdateDatabasePath(_config, dbPath);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Invalid database path: {ex.Message}");
+            return;
         }
 
-        _config.DatabasePath = dbPath;
-        _onDatabasePathChanged(dbPath);
+        _onDatabasePathChanged(normalizedPath);
+        Console.WriteLine($"Database path set to: {normalizedPath}");
 
-        Console.WriteLine($"Database path set to: {dbPath}");
-
-        if (!File.Exists(dbPath))
+        if (!_configService.DatabaseExists(normalizedPath))
         {
             Console.Write("Database file doesn't exist. Create it now? (y/n): ");
             if (Console.ReadLine()?.Trim().ToLower() == "y")
             {
                 try
                 {
-                    using var dbManager = new DatabaseGateway(dbPath);
+                    _configService.CreateDatabase(normalizedPath);
                     Console.WriteLine("Database created successfully!");
                 }
                 catch (Exception ex)
@@ -72,7 +72,7 @@ public class ConfigurationSetupProcessor(AppConfig config, Action<string?> onDat
 
         try
         {
-            ConfigManager.CreateExampleConfig(configPath);
+            _configService.CreateExampleConfig(configPath);
         }
         catch (Exception ex)
         {
@@ -90,7 +90,7 @@ public class ConfigurationSetupProcessor(AppConfig config, Action<string?> onDat
 
         try
         {
-            var newConfig = ConfigManager.LoadConfigFromJSON(configPath);
+            var newConfig = _configService.LoadConfigFromJSON(configPath);
             _config = newConfig;
             onConfigReloaded(newConfig);
             Console.WriteLine("Configuration reloaded successfully!");
@@ -111,7 +111,7 @@ public class ConfigurationSetupProcessor(AppConfig config, Action<string?> onDat
 
         try
         {
-            ConfigManager.SaveConfig(_config, configPath);
+            _configService.SaveConfig(_config, configPath);
         }
         catch (Exception ex)
         {

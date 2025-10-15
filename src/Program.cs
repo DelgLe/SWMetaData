@@ -4,8 +4,9 @@ public class MainClass
 {
     public static void Main(string[] args)
     {
-        // Load config and initialize logger
-        var config = ConfigManager.LoadConfigFromJSON();
+    // Load config and initialize logger
+    var configManager = new ConfigService();
+    var config = configManager.GetCurrentConfig();
         Logger.Initialize(config);
         Logger.WriteAndLogUserMessage("SolidWorks Metadata Reader");
         Logger.LogRuntime("Application starting", "Main");
@@ -22,7 +23,7 @@ public class MainClass
             
             Logger.WriteAndLogUserMessage("SolidWorks connection established with performance optimizations", "Main");
 
-            CommandInterface.RunInteractiveLoop(swApp);
+            CommandInterface.RunInteractiveLoop(swApp, configManager);
 
         }
         catch (Exception ex)
